@@ -62,7 +62,8 @@ word: "no public installer", the interim privacy wording of
 not-affiliated statement, Fedora notice and trademark line, which are the OS
 repository's README's. Change those there first, then here and in the test.
 It refuses "nothing phones home" on the page until that issue closes, and
-any colour in the stylesheet that `brand/tokens.json` does not have.
+a colour in the stylesheet that `brand/tokens.json` does not have: a hex
+value, a colour function such as `rgb()`, or one of CSS's basic colour names.
 
 For the browser smoke test, install the pinned test-only dependencies in a
 virtual environment and install Chromium:

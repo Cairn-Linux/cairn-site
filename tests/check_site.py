@@ -21,15 +21,17 @@ class Check(HTMLParser):
     def handle_data(self, data):
         self.words.append(data)
 
+# UTF-8 by name: the page holds a ®, and not every computer reads UTF-8 unasked.
+html = (ROOT / 'index.html').read_text(encoding='utf-8')
 page = Check()
-page.feed((ROOT / 'index.html').read_text())
+page.feed(html)
 assert page.main == page.h1 == 1
 assert len(page.ids) == len(set(page.ids))
 for ref in page.refs:
     if ref.startswith('#'): assert ref[1:] in page.ids, ref
     elif ref.startswith('https://'): pass
     else: assert (ROOT / ref).is_file(), ref
-assert 'no installer' in (ROOT / 'index.html').read_text().lower() or 'no public installer' in (ROOT / 'index.html').read_text().lower()
+assert 'no installer' in html.lower() or 'no public installer' in html.lower()
 
 # The page's words as a reader gets them, with tags gone and spaces evened out.
 text = re.sub(r'\s+', ' ', ''.join(page.words))
@@ -59,12 +61,21 @@ for claim in ('nothing phones home', 'no network activity', 'never contacts'):
 assert 'No analytics or tracking scripts.' in text, "The footer's own promise about this website stays"
 
 # The page's colours are the brand's: every colour the stylesheet names is
-# in brand/tokens.json with the same value, and the stylesheet has no other.
-tokens = json.loads((REPO / 'brand' / 'tokens.json').read_text())
-css = (ROOT / 'assets' / 'style.css').read_text()
+# in brand/tokens.json with the same value, and the stylesheet has no other:
+# no hex outside :root, no colour function, none of CSS's basic colour names.
+# The rest of CSS's colour names are not looked for.
+tokens = json.loads((REPO / 'brand' / 'tokens.json').read_text(encoding='utf-8'))
+css = (ROOT / 'assets' / 'style.css').read_text(encoding='utf-8')
 declared = dict(re.findall(r'--([a-z-]+):(#[0-9A-Fa-f]{6})\b', css))
 assert declared, 'The stylesheet names its colours once, in :root'
 for name, value in declared.items():
     assert tokens['color'][name]['hex'].lower() == value.lower(), name
 assert len(re.findall(r'#[0-9A-Fa-f]{3,8}\b', css)) == len(declared), 'A colour outside :root'
+function = re.search(r'\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(', css, re.I)
+assert not function, f'A colour written as {function.group(0)}...) and not as a brand colour'
+BASIC = {'black', 'silver', 'gray', 'grey', 'white', 'maroon', 'red', 'purple', 'fuchsia', 'green',
+         'lime', 'olive', 'yellow', 'navy', 'blue', 'teal', 'aqua', 'orange'}
+for value in re.findall(r':([^;{}]*)[;}]', css):
+    named = BASIC & set(re.findall(r'[a-z]+', re.sub(r'var\([^)]*\)', '', value.lower())))
+    assert not named, f'A colour by name, not a brand colour: {sorted(named)} in "{value.strip()}"'
 print('PASS: semantic landmarks, unique IDs, local assets and fragment links; required lines, no unverified privacy claim, brand colours')
