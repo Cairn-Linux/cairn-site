@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
+import json
+import re
 from html.parser import HTMLParser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1] / 'site'
+REPO = Path(__file__).resolve().parents[1]
+ROOT = REPO / 'site'
 class Check(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.ids = []; self.refs = []; self.main = 0; self.h1 = 0
+        self.ids = []; self.refs = []; self.main = 0; self.h1 = 0; self.words = []
     def handle_starttag(self, tag, attributes):
         a = dict(attributes)
         if 'id' in a: self.ids.append(a['id'])
@@ -15,6 +18,8 @@ class Check(HTMLParser):
         assert tag != 'script', 'This site needs no scripts'
         for key in ('href', 'src'):
             if key in a: self.refs.append(a[key])
+    def handle_data(self, data):
+        self.words.append(data)
 
 page = Check()
 page.feed((ROOT / 'index.html').read_text())
@@ -25,4 +30,41 @@ for ref in page.refs:
     elif ref.startswith('https://'): pass
     else: assert (ROOT / ref).is_file(), ref
 assert 'no installer' in (ROOT / 'index.html').read_text().lower() or 'no public installer' in (ROOT / 'index.html').read_text().lower()
-print('PASS: semantic landmarks, unique IDs, local assets and fragment links')
+
+# The page's words as a reader gets them, with tags gone and spaces evened out.
+text = re.sub(r'\s+', ' ', ''.join(page.words))
+
+# Lines the page must keep, word for word. The first is this site's own.
+# The next two are the interim privacy wording of Cairn-Linux/cairn#36.
+# The rest are the README's of Cairn-Linux/cairn, which Fedora's trademark
+# guidelines ask for (ROADMAP P1-14): change them there first, then here.
+REQUIRED = [
+    'There is no public installer',
+    "Cairn's own components do not include telemetry or network reporting.",
+    'The complete upstream image is still being audited and may contact upstream update or service endpoints.',
+    'Cairn Linux is built on Bazzite, a Universal Blue image derived from Fedora® Linux.',
+    'Cairn Linux is not affiliated with, endorsed by, or supported by Bazzite, Universal Blue, Red Hat or the Fedora Project.',
+    'The software Cairn Linux provides is not provided or supported by the Fedora Project.',
+    'Official Fedora Materials are available through the Fedora Project website at https://fedoraproject.org/.',
+    'Fedora is a trademark or registered trademark of Red Hat, Inc., or its subsidiaries in the United States and other countries.',
+]
+for line in REQUIRED:
+    assert line in text, f'The page must keep this line: {line}'
+assert 'https://fedoraproject.org/' in page.refs, "Fedora's notice must link to the Fedora Project"
+assert text.index('Fedora') == text.index('Fedora®'), 'The first "Fedora" on the page carries the ®'
+
+# Not a present fact until Cairn-Linux/cairn#36 closes, so not on the page.
+for claim in ('nothing phones home', 'no network activity', 'never contacts'):
+    assert claim not in text.lower(), f'The page must not claim: {claim}'
+assert 'No analytics or tracking scripts.' in text, "The footer's own promise about this website stays"
+
+# The page's colours are the brand's: every colour the stylesheet names is
+# in brand/tokens.json with the same value, and the stylesheet has no other.
+tokens = json.loads((REPO / 'brand' / 'tokens.json').read_text())
+css = (ROOT / 'assets' / 'style.css').read_text()
+declared = dict(re.findall(r'--([a-z-]+):(#[0-9A-Fa-f]{6})\b', css))
+assert declared, 'The stylesheet names its colours once, in :root'
+for name, value in declared.items():
+    assert tokens['color'][name]['hex'].lower() == value.lower(), name
+assert len(re.findall(r'#[0-9A-Fa-f]{3,8}\b', css)) == len(declared), 'A colour outside :root'
+print('PASS: semantic landmarks, unique IDs, local assets and fragment links; required lines, no unverified privacy claim, brand colours')

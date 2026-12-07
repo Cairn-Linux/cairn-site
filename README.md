@@ -56,6 +56,14 @@ page instead, for example with
 python3 tests/check_site.py
 ```
 
+Besides the page's structure, this pins lines the page must keep word for
+word: "no public installer", the interim privacy wording of
+[cairn#36](https://github.com/Cairn-Linux/cairn/issues/36), and the footer's
+not-affiliated statement, Fedora notice and trademark line, which are the OS
+repository's README's. Change those there first, then here and in the test.
+It refuses "nothing phones home" on the page until that issue closes, and
+any colour in the stylesheet that `brand/tokens.json` does not have.
+
 For the browser smoke test, install the pinned test-only dependencies in a
 virtual environment and install Chromium:
 
@@ -67,7 +75,8 @@ python3 -m venv .venv
 ```
 
 This starts a loopback HTTP server, checks desktop/mobile rendering,
-internal navigation and FAQ controls, and saves screenshots under
+internal navigation, FAQ controls, the footer's notice and the focus ring's
+colours, and saves screenshots under
 `test-results/`. It does not deploy or contact third-party sites.
 
 ## Design contributions
