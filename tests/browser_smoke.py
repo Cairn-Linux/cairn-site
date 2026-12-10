@@ -29,6 +29,14 @@ try:
             assert page.locator('.launcher-example button').count() == 0
             assert page.locator('.example-tile').evaluate_all('(els)=>els.every(e=>e.scrollWidth<=e.clientWidth)')
             assert page.locator('main #progress').count() == 1
+            assert 'no public installer' in page.locator('#progress').inner_text()
+            notice = page.locator('footer .notice')
+            assert 'not provided or supported by the Fedora Project' in notice.first.inner_text()
+            assert notice.get_by_role('link', name='https://fedoraproject.org/').is_visible()
+            # brand/tokens.json: the focus ring on Ink is Sky, on Sand it is Fjord.
+            ring = '(e)=>{e.focus(); return getComputedStyle(e).outlineColor}'
+            assert page.locator('#progress a').first.evaluate(ring) == 'rgb(165, 200, 214)'
+            assert page.locator('nav a').first.evaluate(ring) == 'rgb(46, 98, 118)'
             assert page.locator('img').evaluate_all('(els)=>els.every(e=>e.complete && e.naturalWidth>0)')
             page.get_by_role('link', name='Meet Cairn', exact=True).click()
             assert page.evaluate('location.hash') == '#idea'
